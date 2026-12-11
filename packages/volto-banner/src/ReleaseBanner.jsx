@@ -97,13 +97,7 @@ const ReleaseBanner = ({ banner, token }) => {
             <p>{notes.summary || DEFAULT_MESSAGE}</p>
           </Message.Content>
           <div>
-            {bannerConfig.bannerIcon && (
-              <Icon
-                name={bannerConfig.bannerIcon}
-                color={bannerConfig.bannerIconColor || 'black'}
-                size="32px"
-              />
-            )}
+            {/* Close only: the info icon would suggest a link that is not there */}
             {bannerConfig.bannerCloseIcon && (
               <Icon
                 name={bannerConfig.bannerCloseIcon}

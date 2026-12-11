@@ -68,6 +68,17 @@ describe('ReleaseBanner', () => {
     );
   });
 
+  it('shows only the close icon', async () => {
+    const { getByText } = renderBanner(makeStore('token'));
+    await waitFor(() => {
+      expect(getByText("What's new in v2.6.0")).toBeInTheDocument();
+    });
+    expect(document.querySelectorAll('.release-banner svg')).toHaveLength(1);
+    expect(
+      document.querySelector('.release-banner svg.close-button'),
+    ).not.toBeNull();
+  });
+
   it('does not even ask for the notes for anonymous users', async () => {
     const { queryByText } = renderBanner(makeStore(null));
     await flush();

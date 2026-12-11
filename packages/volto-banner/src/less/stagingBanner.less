@@ -21,6 +21,7 @@
     opacity: @bannerTextOpacity;
   }
   margin-top: 0 !important;
+  margin-bottom: 0 !important;
 
   .close-button {
     cursor: pointer;
@@ -45,4 +46,9 @@ body.has-banner {
   .header-wrapper .header .search-wrapper .search .search-bar:not(.active) {
     transform: translateY(calc(-1 * var(--staging-banner-offset, 0px)));
   }
+}
+
+// Stacked banners (demo + release) read as one block: overlap the borders.
+.stagingBanner + .stagingBanner {
+  margin-top: -1px !important;
 }
