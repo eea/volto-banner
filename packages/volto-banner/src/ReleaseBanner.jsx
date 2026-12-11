@@ -16,8 +16,20 @@ export const RELEASE_BANNER_COOKIE = 'eea_release_banner_dismissed';
 // needs to outlast a release cycle.
 export const RELEASE_BANNER_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
 const DEFAULT_MESSAGE = 'A new version of this website has been released.';
+const CHANGELOG_URL_PREFIX = 'https://github.com/';
 
-/** Release notes { release, summary } served by the Volto server. */
+/** Only { label, url } pairs that point to GitHub. */
+const toChangelogs = (value) =>
+  (Array.isArray(value) ? value : []).filter(
+    (link) =>
+      link &&
+      typeof link.label === 'string' &&
+      link.label &&
+      typeof link.url === 'string' &&
+      link.url.startsWith(CHANGELOG_URL_PREFIX),
+  );
+
+/** Release notes { release, summary, changelogs } served by the Volto server. */
 export const fetchReleaseNotes = async (signal) => {
   const response = await fetch(RELEASE_NOTES_PATH, {
     signal,
@@ -30,6 +42,7 @@ export const fetchReleaseNotes = async (signal) => {
   return {
     release: data.release,
     summary: typeof data.summary === 'string' ? data.summary : '',
+    changelogs: toChangelogs(data.changelogs),
   };
 };
 
@@ -95,6 +108,22 @@ const ReleaseBanner = ({ banner, token }) => {
             <Message.Header>{`What's new in ${release}`}</Message.Header>
             {/* Generated text: always rendered as text, never as HTML */}
             <p>{notes.summary || DEFAULT_MESSAGE}</p>
+            {notes.changelogs.length > 0 && (
+              <p className="release-banner-changelogs">
+                {notes.changelogs.map((link, index) => (
+                  <React.Fragment key={link.url}>
+                    {index > 0 && ' · '}
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {link.label}
+                    </a>
+                  </React.Fragment>
+                ))}
+              </p>
+            )}
           </Message.Content>
           <div>
             {/* Close only: the info icon would suggest a link that is not there */}

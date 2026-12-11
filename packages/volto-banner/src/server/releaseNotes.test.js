@@ -7,7 +7,9 @@ import {
   MAX_FILE_BYTES,
   MAX_SUMMARY_LENGTH,
   NOTES_FILE,
+  MAX_CHANGELOGS,
   RELEASE_NOTES_DIR_ENV,
+  extractChangelogs,
   extractSummary,
   loadReleaseNotes,
   releaseNotesMiddleware,
@@ -94,6 +96,70 @@ describe('extractSummary', () => {
   });
 });
 
+describe('extractChangelogs', () => {
+  const BACKEND = {
+    name: 'eea-website-backend',
+    repo: 'eea/eea-website-backend',
+  };
+  const FRONTEND = {
+    name: 'eea-website-frontend',
+    repo: 'eea/eea-website-frontend',
+  };
+
+  it('links each package to its CHANGELOG.md on GitHub', () => {
+    expect(extractChangelogs([BACKEND, FRONTEND])).toEqual([
+      {
+        label: 'Backend changelog',
+        url: 'https://github.com/eea/eea-website-backend/blob/HEAD/CHANGELOG.md',
+      },
+      {
+        label: 'Frontend changelog',
+        url: 'https://github.com/eea/eea-website-frontend/blob/HEAD/CHANGELOG.md',
+      },
+    ]);
+  });
+
+  it('names other packages after themselves', () => {
+    expect(
+      extractChangelogs([{ name: 'eea.banner', repo: 'eea/eea.banner' }]),
+    ).toEqual([
+      {
+        label: 'eea.banner changelog',
+        url: 'https://github.com/eea/eea.banner/blob/HEAD/CHANGELOG.md',
+      },
+    ]);
+    expect(extractChangelogs([{ repo: 'eea/volto-banner' }])[0].label).toBe(
+      'volto-banner changelog',
+    );
+  });
+
+  it('skips anything that is not a plain owner/name repo', () => {
+    expect(
+      extractChangelogs([
+        { name: 'a', repo: 'https://evil.example/x' },
+        { name: 'b', repo: '../../etc/passwd' },
+        { name: 'c', repo: 'eea/x/y' },
+        { name: 'd', repo: 'eea/x"><script>' },
+        { name: 'e', repo: 42 },
+        { name: 'f' },
+        null,
+        'eea/eea-website-backend',
+      ]),
+    ).toEqual([]);
+    expect(extractChangelogs(undefined)).toEqual([]);
+    expect(extractChangelogs({ repo: 'eea/x' })).toEqual([]);
+  });
+
+  it('lists each repo once and caps the list', () => {
+    expect(extractChangelogs([BACKEND, BACKEND])).toHaveLength(1);
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      name: `p${i}`,
+      repo: `eea/p${i}`,
+    }));
+    expect(extractChangelogs(many)).toHaveLength(MAX_CHANGELOGS);
+  });
+});
+
 describe('loadReleaseNotes', () => {
   let dir;
   const write = (name, content) =>
@@ -109,13 +175,35 @@ describe('loadReleaseNotes', () => {
     delete process.env[RELEASE_NOTES_DIR_ENV];
   });
 
-  it('reads valid files and returns only release and summary', () => {
+  it('reads valid files and returns only release, summary and changelogs', () => {
     write(MANIFEST_FILE, manifest());
     write(NOTES_FILE, NOTES);
     const notes = loadReleaseNotes(dir);
     expect(notes.release).toBe('v2.5.0');
     expect(notes.summary.startsWith('Search is faster')).toBe(true);
-    expect(Object.keys(notes).sort()).toEqual(['release', 'summary']);
+    expect(Object.keys(notes).sort()).toEqual([
+      'changelogs',
+      'release',
+      'summary',
+    ]);
+  });
+
+  it('adds the changelog links of the manifest packages', () => {
+    write(
+      MANIFEST_FILE,
+      JSON.stringify({
+        schema: 'release-notes-agent/manifest/v1',
+        release: 'v2.5.0',
+        packages: [
+          { name: 'eea-website-backend', repo: 'eea/eea-website-backend' },
+          { name: 'eea-website-frontend', repo: 'eea/eea-website-frontend' },
+        ],
+      }),
+    );
+    expect(loadReleaseNotes(dir).changelogs.map((l) => l.label)).toEqual([
+      'Backend changelog',
+      'Frontend changelog',
+    ]);
   });
 
   it('reads the folder from RELEASE_NOTES_DIR', () => {
@@ -132,7 +220,11 @@ describe('loadReleaseNotes', () => {
 
   it('works without RELEASE_NOTES.md', () => {
     write(MANIFEST_FILE, manifest());
-    expect(loadReleaseNotes(dir)).toEqual({ release: 'v2.5.0', summary: '' });
+    expect(loadReleaseNotes(dir)).toEqual({
+      release: 'v2.5.0',
+      summary: '',
+      changelogs: [],
+    });
   });
 
   it('rejects invalid manifests', () => {

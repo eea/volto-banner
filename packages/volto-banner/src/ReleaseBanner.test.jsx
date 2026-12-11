@@ -79,6 +79,57 @@ describe('ReleaseBanner', () => {
     ).not.toBeNull();
   });
 
+  it('links to the changelogs', async () => {
+    mockNotes({
+      release: 'v2.6.0',
+      summary: 'Faster search.',
+      changelogs: [
+        {
+          label: 'Backend changelog',
+          url: 'https://github.com/eea/eea-website-backend/blob/HEAD/CHANGELOG.md',
+        },
+        {
+          label: 'Frontend changelog',
+          url: 'https://github.com/eea/eea-website-frontend/blob/HEAD/CHANGELOG.md',
+        },
+      ],
+    });
+    const { getByText } = renderBanner(makeStore('token'));
+    await waitFor(() => {
+      expect(getByText('Backend changelog')).toBeInTheDocument();
+    });
+    const backend = getByText('Backend changelog').closest('a');
+    expect(backend).toHaveAttribute(
+      'href',
+      'https://github.com/eea/eea-website-backend/blob/HEAD/CHANGELOG.md',
+    );
+    expect(backend).toHaveAttribute('target', '_blank');
+    expect(backend).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(getByText('Frontend changelog').closest('a')).toHaveAttribute(
+      'href',
+      'https://github.com/eea/eea-website-frontend/blob/HEAD/CHANGELOG.md',
+    );
+  });
+
+  it('drops changelog links that do not point to GitHub', async () => {
+    mockNotes({
+      release: 'v2.6.0',
+      summary: 'Faster search.',
+      changelogs: [
+        // eslint-disable-next-line no-script-url
+        { label: 'Evil', url: 'javascript:alert(1)' },
+        { label: 'Other', url: 'https://example.com/CHANGELOG.md' },
+        { label: '', url: 'https://github.com/eea/x/blob/HEAD/CHANGELOG.md' },
+      ],
+    });
+    const { getByText } = renderBanner(makeStore('token'));
+    await waitFor(() => {
+      expect(getByText('Faster search.')).toBeInTheDocument();
+    });
+    expect(document.querySelector('.release-banner a')).toBeNull();
+    expect(document.querySelector('.release-banner-changelogs')).toBeNull();
+  });
+
   it('does not even ask for the notes for anonymous users', async () => {
     const { queryByText } = renderBanner(makeStore(null));
     await flush();
